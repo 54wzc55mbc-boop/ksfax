@@ -15,30 +15,133 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '7.6.3'
-      - name: Generate and Build
+      - name: Generate project
         run: |
-          mkdir -p KsLaunchFix/app/src/main/java/com/example/kslaunchfix
-          mkdir -p KsLaunchFix/app/src/main/assets
-          cd KsLaunchFix
-          printf 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral(); maven { url "https://api.xposed.info/" } } }\nrootProject.name = "KsLaunchFix"\ninclude ":app"\n' > settings.gradle
-          printf 'plugins { id "com.android.application" version "7.4.2" apply false }\n' > build.gradle
-          printf 'plugins { id "com.android.application" }\nandroid { namespace "com.example.kslaunchfix"; compileSdk 33; defaultConfig { applicationId "com.example.kslaunchfix"; minSdk 21; targetSdk 33; versionCode 1; versionName "1.0" } }\ndependencies { compileOnly "de.robv.android.xposed:api:82" }\n' > app/build.gradle
-          printf '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:label="KsLaunchFix" android:allowBackup="false"><meta-data android:name="xposedmodule" android:value="true" /><meta-data android:name="xposeddescription" android:value="快手启动页软件渲染兼容测试模块" /><meta-data android:name="xposedminversion" android:value="82" /></application></manifest>\n' > app/src/main/AndroidManifest.xml
-          printf 'com.example.kslaunchfix.KsLaunchFix\n' > app/src/main/assets/xposed_init
-          echo 'package com.example.kslaunchfix;' > app/src/main/java/com/example/kslaunchfix/KsLaunchFix.java
-          echo 'import android.app.Activity; import android.os.Bundle; import android.view.View; import android.view.WindowManager;' >> app/src/main/java/com/example/kslaunchfix/KsLaunchFix.java
-          echo 'import de.robv.android.xposed.IXposedHookLoadPackage; import de.robv.android.xposed.XC_MethodHook; import de.robv.android.xposed.XposedBridge; import de.robv.android.xposed.XposedHelpers; import de.robv.android.xposed.callbacks.XC_LoadPackage;' >> app/src/main/java/com/example/kslaunchfix/KsLaunchFix.java
-          echo 'public class KsLaunchFix implements IXposedHookLoadPackage {' >> app/src/main/java/com/example/kslaunchfix/KsLaunchFix.java
-          echo 'private static final String TAG = "KsLaunchFix";' >> app/src/main/java/com/example/kslaunchfix/KsLaunchFix.java
-          echo 'private static final String[] KS_PKGS = { "com.smile.gifshow", "com.kuaishou.nebula" };' >> app/src/main/java/com/example/kslaunchfix/KsLaunchFix.java
-          echo 'private static boolean isKs(String pkg) { for (String p : KS_PKGS) { if (p.equals(pkg)) return true; } return false; }' >> app/src/main/java/com/example/kslaunchfix/KsLaunchFix.java
-          echo 'public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {' >> app/src/main/java/com/example/kslaunchfix/KsLaunchFix.java
-          echo 'if (!isKs(lpparam.packageName)) return;' >> app/src/main/java/com/example/kslaunchfix/KsLaunchFix.java
-          echo 'try { XposedHelpers.findAndHookMethod(Activity.class, "onCreate", Bundle.class, new XC_MethodHook() { protected void afterHookedMethod(MethodHookParam param) { Activity activity = (Activity) param.thisObject; if (activity == null) return; try { activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED); View decor = activity.getWindow().getDecorView(); if (decor != null) decor.setLayerType(View.LAYER_TYPE_SOFTWARE, null); } catch (Throwable t) {} } }); } catch (Throwable t) {}' >> app/src/main/java/com/example/kslaunchfix/KsLaunchFix.java
-          echo 'try { XposedHelpers.findAndHookMethod(Activity.class, "onResume", new XC_MethodHook() { protected void afterHookedMethod(MethodHookParam param) { Activity activity = (Activity) param.thisObject; if (activity == null) return; try { View decor = activity.getWindow().getDecorView(); if (decor != null) decor.setLayerType(View.LAYER_TYPE_SOFTWARE, null); } catch (Throwable ignored) {} } }); } catch (Throwable t) {}' >> app/src/main/java/com/example/kslaunchfix/KsLaunchFix.java
-          echo '}' >> app/src/main/java/com/example/kslaunchfix/KsLaunchFix.java
-          echo '}' >> app/src/main/java/com/example/kslaunchfix/KsLaunchFix.java
-          gradle assembleDebug --no-daemon --stacktrace
+          set -e
+          ROOT=KsLaunchFix
+          rm -rf "$ROOT"
+          mkdir -p "$ROOT/app/src/main/java/com/example/kslaunchfix"
+          mkdir -p "$ROOT/app/src/main/assets"
+          cd "$ROOT"
+          cat > settings.gradle <<'EOF_SETTINGS'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+                  maven { url 'https://api.xposed.info/' }
+              }
+          }
+          rootProject.name = "KsLaunchFix"
+          include ':app'
+          EOF_SETTINGS
+          cat > build.gradle <<'EOF_BUILD'
+          plugins {
+              id 'com.android.application' version '7.4.2' apply false
+          }
+          EOF_BUILD
+          cat > app/build.gradle <<'EOF_APP'
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.example.kslaunchfix'
+              compileSdk 33
+              defaultConfig {
+                  applicationId "com.example.kslaunchfix"
+                  minSdk 21
+                  targetSdk 33
+                  versionCode 1
+                  versionName "1.0"
+              }
+          }
+          dependencies {
+              compileOnly 'de.robv.android.xposed:api:82'
+          }
+          EOF_APP
+          cat > app/src/main/AndroidManifest.xml <<'EOF_MANIFEST'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:label="KsLaunchFix"
+                  android:allowBackup="false">
+                  <meta-data
+                      android:name="xposedmodule"
+                      android:value="true" />
+                  <meta-data
+                      android:name="xposeddescription"
+                      android:value="快手启动页软件渲染兼容测试模块" />
+                  <meta-data
+                      android:name="xposedminversion"
+                      android:value="82" />
+              </application>
+          </manifest>
+          EOF_MANIFEST
+          cat > app/src/main/assets/xposed_init <<'EOF_INIT'
+          com.example.kslaunchfix.KsLaunchFix
+          EOF_INIT
+          cat > app/src/main/java/com/example/kslaunchfix/KsLaunchFix.java <<'EOF_JAVA'
+          package com.example.kslaunchfix;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.view.View;
+          import android.view.WindowManager;
+          import de.robv.android.xposed.IXposedHookLoadPackage;
+          import de.robv.android.xposed.XC_MethodHook;
+          import de.robv.android.xposed.XposedBridge;
+          import de.robv.android.xposed.XposedHelpers;
+          import de.robv.android.xposed.callbacks.XC_LoadPackage;
+          public class KsLaunchFix implements IXposedHookLoadPackage {
+              private static final String TAG = "KsLaunchFix";
+              private static final String[] KS_PKGS = { "com.smile.gifshow", "com.kuaishou.nebula" };
+              private static boolean isKs(String pkg) {
+                  for (String p : KS_PKGS) { if (p.equals(pkg)) return true; }
+                  return false;
+              }
+              @Override
+              public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
+                  if (!isKs(lpparam.packageName)) return;
+                  XposedBridge.log(TAG + " loaded in " + lpparam.packageName);
+                  try {
+                      XposedHelpers.findAndHookMethod(Activity.class, "onCreate", Bundle.class, new XC_MethodHook() {
+                          @Override
+                          protected void afterHookedMethod(MethodHookParam param) {
+                              Activity activity = (Activity) param.thisObject;
+                              if (activity == null) return;
+                              try {
+                                  activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
+                                  View decor = activity.getWindow().getDecorView();
+                                  if (decor != null) { decor.setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
+                                  XposedBridge.log(TAG + " soft render onCreate: " + activity.getClass().getName());
+                              } catch (Throwable t) { XposedBridge.log(TAG + " soft render failed: " + t); }
+                          }
+                      });
+                  } catch (Throwable t) { XposedBridge.log(TAG + " hook onCreate failed: " + t); }
+                  try {
+                      XposedHelpers.findAndHookMethod(Activity.class, "onResume", new XC_MethodHook() {
+                          @Override
+                          protected void afterHookedMethod(MethodHookParam param) {
+                              Activity activity = (Activity) param.thisObject;
+                              if (activity == null) return;
+                              try {
+                                  View decor = activity.getWindow().getDecorView();
+                                  if (decor != null) { decor.setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
+                              } catch (Throwable ignored) {}
+                          }
+                      });
+                  } catch (Throwable t) { XposedBridge.log(TAG + " hook onResume failed: " + t); }
+              }
+          }
+          EOF_JAVA
+      - name: Build APK
+        working-directory: KsLaunchFix
+        run: gradle assembleDebug --no-daemon --stacktrace
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
